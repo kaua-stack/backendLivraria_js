@@ -86,3 +86,13 @@ VALUES (
     );
 
 SELECT * FROM users;
+
+
+
+ALTER TABLE users
+    ADD COLUMN user_google_id VARCHAR(200) NULL UNIQUE AFTER user_password;
+
+-- Usuários criados via Google não possuem senha local
+ALTER TABLE users
+    MODIFY COLUMN user_password VARCHAR(255) NULL;
+

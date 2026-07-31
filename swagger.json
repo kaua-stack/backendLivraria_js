@@ -160,8 +160,46 @@
           }
         }
       }
-    }
+    },
 
+     "/users/user_id/{user_id}":{
+        "get": {
+          "summary":"buscar por id usuarios",
+          "description" : "buscar usuario ",
+          "tag":["Usuarios"],
+          "security" : [
+            {
+              "bearerAuth":[]
+            }
+          ],
+          "parameters":[
+            {
+              "in":"path",
+              "name":"user_id",
+              "required" : true,
+              "description":"ID do usuario",
+              "schema":{
+                "type":"integer"
+              }
+            }
+          ],
+          "responses": {
+          "200": {
+            "description": "usuario retornado com sucesso!",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Users"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   },
 
   "components": {
@@ -198,7 +236,7 @@
         }
       },
 
-      "Users": {
+      "users": {
         "type": "object",
         "properties": {
           "user_id": {
@@ -211,7 +249,18 @@
             "type": "string"
           }
         }
+      },
+
+      "user": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer"
+          }
+        }
       }
+      
+     
     },
     
     "securitySchemes": {

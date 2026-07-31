@@ -28,6 +28,18 @@ class UserModel {
         return row;
     }
 
+    async selectUserByGoogleId(google_id) {
+    const query = `SELECT u.*, r.role_name
+        FROM users u
+        LEFT JOIN roles r
+        ON u.role_id = r.role_id
+        WHERE u.user_google_id = ?;`;
+
+    const [row] = await pool.execute(query, [google_id]);
+
+    return row;
+  }
+
     async insertUser(user) {
         const {
             user_name,

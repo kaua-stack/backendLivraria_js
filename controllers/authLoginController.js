@@ -2,10 +2,41 @@ import bcrypt from "bcrypt";
 import generateTokkens from "../utils/generateTokkens.js";
 import usersModel from "../models/usersModel.js";
 import tokenModel from "../models/tokenModel.js";
+import { OAuth2Client } from "google-auth-library";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
  
 dotenv.config();
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const DEFAULT_GOOGLE_ROLE_ID = 1;
+ 
+async function issueSession(res, user) {
+    const accessToken = generateTokens.generateAccessToken(user);
+    const refreshToken = generateTokens.generateRefreshToken(user);
+ 
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // +7 dias
+ 
+    const savedToken = await tokenModel.createToken({
+        user_id: user.user_id,
+        token: refreshToken,
+        expires_at: expiresAt,
+    });
+ 
+    if (savedToken.affectedRows === 0) {
+        return null;
+    }
+ 
+    res.cookie("refreshToken", refreshToken, {
+        httpOnly: true,
+        // secure: process.env.COOKIE_SECRET,
+        secure: false,
+        sameSite: "strict",
+        maxAge: 604800000,
+    });
+ 
+    return accessToken;
+}
+ 
  
 class AuthLoginController {
     async login(req, res) {
@@ -56,6 +87,78 @@ class AuthLoginController {
         }
  
     }
+    async googleLogin(req, res) {
+            const { credential } = req.body;
+   
+            if (!credential) {
+                return res.status(400).json({
+                    error: "Credencial do Google não fornecida!",
+                });
+            }
+   
+            let payload;
+   
+            try {
+                const ticket = await googleClient.verifyIdToken({
+                    idToken: credential,
+                    audience: process.env.GOOGLE_CLIENT_ID,
+                });
+   
+                payload = ticket.getPayload();
+            } catch (error) {
+                return res.status(401).json({
+                    error: "Token do Google inválido!",
+                });
+            }
+   
+            if (!payload?.email_verified) {
+                return res.status(401).json({
+                    error: "Email do Google não verificado!",
+                });
+            }
+   
+            const { sub: googleId, email, name } = payload;
+   
+            let [user] = await userModel.selectUserByGoogleId(googleId);
+   
+            if (!user) {
+                const [userByEmail] = await userModel.selectUserByEmail(email);
+   
+                if (userByEmail) {
+                    await userModel.linkGoogleAccount(userByEmail.user_id, googleId);
+                    user = userByEmail;
+                } else {
+                    const newUser = await userModel.insertGoogleUser({
+                        user_name: name,
+                        user_email: email,
+                        user_google_id: googleId,
+                        role_id: DEFAULT_GOOGLE_ROLE_ID,
+                        user_status: 1,
+                    });
+   
+                    if (newUser.affectedRows === 0) {
+                        return res.status(500).json({
+                            error: "Erro ao cadastrar usuário via Google!",
+                        });
+                    }
+   
+                    [user] = await userModel.selectUserByGoogleId(googleId);
+                }
+            }
+   
+            const accessToken = await issueSession(res, user);
+   
+            if (!accessToken) {
+                return res.status(500).json({
+                    error: "Erro ao criar token!",
+                });
+            }
+   
+            return res.json({
+                success: "Login com Google realizado com sucesso!",
+                accessToken,
+            });
+        }
  
     async refreshToken(req, res) {
         const rfToken = req.cookies?.refreshToken;
@@ -198,4 +301,7 @@ class AuthLoginController {
 }
  
 export default new AuthLoginController();
+ 
+ 
+ 
  

@@ -24,7 +24,7 @@ const app = express();
 app.use(express.json());
 // obrigatorio para o cookie funcionar no frontend, o cors deve ser configurado para aceitar as credenciais (cookies) e o cookie-parser deve ser usado para ler os cookies no backend
 app.use(cors({
-    origin: "http://localhost:6050",
+    origin: "http://localhost:5173",
     credentials: true,
 }));
 app.use(cookieParser());
